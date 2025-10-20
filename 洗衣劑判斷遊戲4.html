@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>洗衣劑分類小測驗（修正版：顯示分數＋大字體）</title>
+<style>
+  :root{
+    --bg:#f8f4ec; --card:#ffffff; --ink:#5b4632; --muted:#8b7b68;
+    --accent:#c19a6b; --good:#22c55e; --bad:#ef4444; --shadow:0 10px 26px rgba(0,0,0,.06);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,'Noto Sans TC',sans-serif;background:var(--bg);color:var(--ink)}
+  header{padding:18px;text-align:center;background:linear-gradient(180deg,#efe6d4,#f8f4ec);border-bottom:1px solid #eadac1}
+  h1{margin:0;font-size:clamp(20px,4vw,32px)}
+  main{max-width:980px;margin:18px auto;padding:0 16px}
+  .card{background:var(--card);border:1px solid #eadac1;border-radius:16px;box-shadow:var(--shadow);padding:16px}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pill{display:inline-flex;align-items:center;gap:6px;border:1px solid #eadac1;background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;color:var(--ink)}
+  .btn{appearance:none;border:1px solid #d9c7a5;background:#fff;border-radius:12px;padding:12px 16px;font-weight:800;color:var(--ink);cursor:pointer}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.opt{flex:1;min-width:140px}
+  .btn.correct{background:var(--good);border-color:var(--good);color:#fff}
+  .btn.wrong{background:var(--bad);border-color:var(--bad);color:#fff}
+  .muted{color:var(--muted)}
+  .stage{display:grid;gap:14px}
+  .photoWrap{border-radius:16px;overflow:hidden;border:1px solid #eadac1;background:#f6f1e6;display:grid;place-items:center;padding:8px}
+  .photo{width:90%;aspect-ratio:16/9;object-fit:cover;display:block;margin:auto}
+  .progress{height:10px;background:#efe6d4;border-radius:999px;overflow:hidden}
+  .bar{height:100%;width:0;background:linear-gradient(90deg,#ef4444,#f59e0b,#22c55e);transition:width .2s}
+  .feedback{min-height:28px;font-weight:800}
+  /* Big score styling */
+  .scoreWrap{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  .bigScore{font-size:clamp(36px,8vw,72px); font-weight:900; color:var(--ink); line-height:1}
+  .bigScore .unit{font-size:0.5em; color:var(--muted); margin-left:6px}
+</style>
+</head>
+<body>
+  <header>
+    <h1>洗衣劑分類小測驗（修正版）</h1>
+    <div class="muted">看圖片，選出正確的「洗衣精／洗衣粉／洗衣膠囊」。結束一定會顯示分數；分數加大顯示。</div>
+  </header>
+
+  <main>
+    <section id="panelStart" class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <h2 style="margin:0 0 6px">準備好了嗎？</h2>
+          <div class="muted">按下開始，看看你是否能分辨各種洗衣劑！</div>
+        </div>
+        <button id="btnStart" class="btn primary">開始遊戲</button>
+      </div>
+    </section>
+
+    <section id="panelGame" class="card" style="display:none">
+      <div class="row" style="justify-content:space-between">
+        <div class="row">
+          <span class="pill">題目：<b id="hudRound">1</b>/<b id="hudTotal">10</b></span>
+          <span class="pill">分數：<b id="hudScore">0</b></span>
+        </div>
+        <span class="pill">請選出正確的種類</span>
+      </div>
+      <div class="progress" title="進度"><div id="bar" class="bar"></div></div>
+
+      <div class="stage">
+        <div id="qText" class="pill">—</div>
+        <div class="photoWrap">
+          <img id="photo" class="photo" alt="題目圖片"/>
+        </div>
+        <div id="feedback" class="feedback muted"> </div>
+        <div class="row">
+          <button class="btn opt" data-val="洗衣精">洗衣精</button>
+          <button class="btn opt" data-val="洗衣粉">洗衣粉</button>
+          <button class="btn opt" data-val="洗衣膠囊">洗衣膠囊</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panelResult" class="card" style="display:none">
+      <h2 style="margin:0 0 12px">本次成績</h2>
+      <div class="scoreWrap">
+        <div class="bigScore" id="sumScoreBig">0<span class="unit">分</span></div>
+        <div class="row">
+          <span class="pill">答對題數：<b id="sumCorrect">0</b> / <b id="sumTotal">0</b></span>
+        </div>
+      </div>
+      <p class="muted" id="comment">—</p>
+      <div class="row">
+        <button id="btnAgain" class="btn primary">再玩一次</button>
+      </div>
+    </section>
+  </main>
+
+<script>
+/* 題庫（與你要的新版圖片相同） */
+const BANK = [
+  { type:'洗衣精', img:'https://images.thdstatic.com/productImages/06530ab3-bc86-4c4c-9fcd-0c39101d0eec/svn/tide-laundry-detergents-003077212110-64_600.jpg', alt:'Tide 洗衣精 產品照' },
+  { type:'洗衣精', img:'https://m.media-amazon.com/images/I/8192UuMH5lL._AC_UF1000%2C1000_QL80_.jpg', alt:'藍色瓶裝洗衣精' },
+  { type:'洗衣精', img:'https://cdnimg.carepac.com/wp-content/uploads/2023/02/Laundry-Detergent-Pouches.jpg', alt:'洗衣精 袋裝版本' },
+
+  { type:'洗衣粉', img:'https://www.vendrite.com/wp-content/uploads/surf-detergent-box.jpg', alt:'洗衣粉 盒裝' },
+  { type:'洗衣粉', img:'https://content.oppictures.com/Master_Images/Master_Variants/Variant_1500/904231.JPG', alt:'洗衣粉 包裝' },
+  { type:'洗衣粉', img:'https://shoplineimg.com/5ea698ac68412700120163b1/628c723908627d0021f8c8f5/1512x.jpg', alt:'洗衣粉 大包裝' },
+
+  { type:'洗衣膠囊', img:'https://i5.walmartimages.com/seo/Tide-Pods-Laundry-Detergent-Soap-Pods-Original-Scent-42-Count_f2ed7e32-f1b5-4101-842d-9fd5db6e7bed.1d5b5903d42f5cdaff0f190b9e5fbd81.jpeg', alt:'洗衣膠囊 盒裝' },
+  { type:'洗衣膠囊', img:'https://www.thespruce.com/thmb/deIthHQbxlrJ9b9KZOpaRIwepMM%3D/fit-in/1500x2667/filters%3Ano_upscale%28%29%3Amax_bytes%28150000%29%3Astrip_icc%28%29/spr-tier-3-detail-tide-pods-ebrockob-001-1-1ee29c7f87e343fa9da06bad2ed0a284.jpeg', alt:'洗衣膠囊 透明袋' },
+  { type:'洗衣膠囊', img:'https://pgw.udn.com.tw/gw/photo.php?exp=3600&sh=0&sw=0&u=https%3A%2F%2Fuc.udn.com.tw%2Fphoto%2F2024%2F11%2F06%2Fdraft%2F30851019.jpg&x=0&y=0', alt:'洗衣膠囊 特寫' }
+];
+
+const DESIRED_TOTAL = 10;
+const TOTAL = Math.min(DESIRED_TOTAL, BANK.length); // 自動調整，避免題庫少於 10 題時無法結束
+const POINT = 10;
+const $ = q => document.querySelector(q);
+
+const panelStart = $('#panelStart');
+const panelGame  = $('#panelGame');
+const panelResult= $('#panelResult');
+const btnStart   = $('#btnStart');
+const btnAgain   = $('#btnAgain');
+const hudRound   = $('#hudRound');
+const hudTotal   = $('#hudTotal');
+const hudScore   = $('#hudScore');
+const bar        = $('#bar');
+const qText      = $('#qText');
+const photo      = $('#photo');
+const feedback   = $('#feedback');
+const sumCorrect = $('#sumCorrect');
+const sumTotal   = $('#sumTotal');
+const sumScoreBig= $('#sumScoreBig');
+const comment    = $('#comment');
+const opts       = Array.from(document.querySelectorAll('.btn.opt'));
+
+function shuffle(arr){ return arr.sort(()=>Math.random()-0.5); }
+let seq = []; let idx = 0; let score = 0; let correctCount = 0;
+
+// 安全音效（避免阻擋）
+const correctSound = new Audio('https://cdn.pixabay.com/download/audio/2022/03/15/audio_9a03392dc5.mp3?filename=success-1-6297.mp3');
+const wrongSound = new Audio('https://cdn.pixabay.com/download/audio/2022/03/15/audio_735c5c2a9c.mp3?filename=error-2-3122.mp3');
+
+btnStart.addEventListener('click', ()=>{
+  try{ correctSound.play().catch(()=>{}); wrongSound.pause(); wrongSound.currentTime=0; }catch(e){}
+  seq = shuffle([...BANK]).slice(0, TOTAL);
+  idx = 0; score = 0; correctCount = 0;
+  hudScore.textContent = score;
+  hudTotal.textContent = TOTAL;
+  bar.style.width = '0%';
+  feedback.textContent = ' ';
+  panelStart.style.display = 'none';
+  panelResult.style.display = 'none';
+  panelGame.style.display = '';
+  nextQ();
+});
+
+btnAgain.addEventListener('click', ()=>{
+  panelResult.style.display = 'none';
+  panelStart.style.display = '';
+});
+
+function nextQ(){
+  if(idx >= TOTAL){ return finish(); }
+  const q = seq[idx];
+  hudRound.textContent = (idx + 1);
+  bar.style.width = `${(idx / TOTAL) * 100}%`;
+  qText.textContent = '請選出正確的洗衣劑種類';
+  feedback.textContent = ' ';
+  photo.src = q.img;
+  photo.alt = q.alt || q.type;
+  opts.forEach(b=>{
+    b.disabled = false;
+    b.classList.remove('correct','wrong');
+    b.onclick = () => choose(b.dataset.val, q.type, b);
+  });
+}
+
+function choose(choice, answer, btn){
+  opts.forEach(b=> b.disabled = true);
+  if(choice === answer){
+    score += POINT; correctCount++;
+    feedback.textContent = '🎉 恭喜答對真厲害！';
+    feedback.style.color = 'var(--good)';
+    btn.classList.add('correct');
+    try{ correctSound.currentTime = 0; correctSound.play(); }catch(e){}
+  }else{
+    feedback.textContent = `❌ 不正確，正確答案是：${answer}`;
+    feedback.style.color = 'var(--bad)';
+    btn.classList.add('wrong');
+    const ok = opts.find(b => b.dataset.val === answer);
+    if(ok) ok.classList.add('correct');
+    try{ wrongSound.currentTime = 0; wrongSound.play(); }catch(e){}
+  }
+  hudScore.textContent = score;
+  setTimeout(()=>{ idx++; nextQ(); }, 900);
+}
+
+function finish(){
+  panelGame.style.display = 'none';
+  panelResult.style.display = '';
+  sumCorrect.textContent = correctCount;
+  sumTotal.textContent = TOTAL;
+  sumScoreBig.innerHTML = `${score}<span class="unit">分</span>`;
+
+  comment.textContent = score >= POINT * TOTAL * 0.9
+    ? '太強了！你是洗衣劑辨識高手 ✅'
+    : score >= POINT * TOTAL * 0.7
+      ? '很棒！再多觀察幾張圖片就更穩了 👏'
+      : '加油！多留意形狀與包裝線索（瓶子/盒子/膠囊）。💪';
+  bar.style.width = '100%';
+}
+</script>
+</body>
+</html>
